@@ -1,6 +1,7 @@
 from django.contrib.auth import authenticate, get_user_model, password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.validators import UniqueValidator
 from rest_framework_simplejwt.exceptions import TokenError
@@ -100,9 +101,11 @@ class LoginSerializer(serializers.Serializer):
             raise AuthenticationFailed('Invalid email or password.')
 
         refresh = RefreshToken.for_user(user)
+        auth_token, _ = Token.objects.get_or_create(user=user)
         return {
             'refresh': str(refresh),
             'access': str(refresh.access_token),
+            'token': auth_token.key,
             'user': {
                 'id': user.pk,
                 'username': user.get_username(),
@@ -144,3 +147,4 @@ class LogoutSerializer(serializers.Serializer):
 
     def save(self, **kwargs):
         self.refresh_token.blacklist()
+        Token.objects.filter(user=self.context['request'].user).delete()

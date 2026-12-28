@@ -1,11 +1,10 @@
-from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 from rest_framework.generics import CreateAPIView, ListCreateAPIView, RetrieveUpdateDestroyAPIView
+from accounts.roles import user_has_role_group
+from accounts.models import User
 from .models import Lead
 from .permissions import LeadRolePermission
 from .serializers import ExecutiveLeadSerializer, LeadNoteCreateSerializer, LeadSerializer
-
-User = get_user_model()
 
 class LeadListCreateView(ListCreateAPIView):
     queryset = Lead.objects.select_related('assigned_to')
@@ -14,12 +13,12 @@ class LeadListCreateView(ListCreateAPIView):
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        if getattr(self.request.user, 'role', None) == User.Role.SALES_EXECUTIVE:
+        if user_has_role_group(self.request.user, User.Role.SALES_EXECUTIVE):
             return queryset.filter(assigned_to=self.request.user)
         return queryset
 
     def get_serializer_class(self):
-        if getattr(self.request.user, 'role', None) == User.Role.SALES_EXECUTIVE:
+        if user_has_role_group(self.request.user, User.Role.SALES_EXECUTIVE):
             return ExecutiveLeadSerializer
         return super().get_serializer_class()
 
@@ -30,12 +29,12 @@ class LeadDetailView(RetrieveUpdateDestroyAPIView):
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        if getattr(self.request.user, 'role', None) == User.Role.SALES_EXECUTIVE:
+        if user_has_role_group(self.request.user, User.Role.SALES_EXECUTIVE):
             return queryset.filter(assigned_to=self.request.user)
         return queryset
 
     def get_serializer_class(self):
-        if getattr(self.request.user, 'role', None) == User.Role.SALES_EXECUTIVE:
+        if user_has_role_group(self.request.user, User.Role.SALES_EXECUTIVE):
             return ExecutiveLeadSerializer
         return super().get_serializer_class()
 
@@ -46,7 +45,7 @@ class LeadNoteCreateView(CreateAPIView):
 
     def perform_create(self, serializer):
         queryset = Lead.objects.select_related('assigned_to')
-        if getattr(self.request.user, 'role', None) == User.Role.SALES_EXECUTIVE:
+        if user_has_role_group(self.request.user, User.Role.SALES_EXECUTIVE):
             queryset = queryset.filter(assigned_to=self.request.user)
         lead = get_object_or_404(queryset, pk=self.kwargs['pk'])
         self.check_object_permissions(self.request, lead)

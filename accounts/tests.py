@@ -1,8 +1,12 @@
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.urls import reverse
 from rest_framework import status
+from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
 from drf_spectacular.generators import SchemaGenerator
+
+from .roles import ROLE_GROUP_NAMES
 
 
 class AuthenticationAPITests(APITestCase):
@@ -27,6 +31,7 @@ class AuthenticationAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn('access', response.data)
         self.assertIn('refresh', response.data)
+        self.assertIn('token', response.data)
         self.assertEqual(response.data['user']['id'], self.user.pk)
         self.assertEqual(response.data['user']['role'], self.user.role)
 
@@ -50,6 +55,17 @@ class AuthenticationAPITests(APITestCase):
         self.assertEqual(response.data['email'], self.user.email)
         self.assertEqual(response.data['role'], self.user.role)
         self.assertNotIn('password', response.data)
+
+    def test_me_accepts_django_token_authentication(self):
+        response = self.login()
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f'Token {response.data["token"]}',
+        )
+
+        me_response = self.client.get(reverse('accounts:me'))
+
+        self.assertEqual(me_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(me_response.data['id'], self.user.pk)
 
     def test_me_requires_authentication(self):
         response = self.client.get(reverse('accounts:me'))
@@ -103,6 +119,7 @@ class AuthenticationAPITests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Token.objects.filter(user=self.user).exists())
         refresh_response = self.client.post(
             reverse('accounts:refresh'),
             {'refresh': token_pair['refresh']},
@@ -354,3 +371,35 @@ class AdminEmailLoginTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertNotIn('_auth_user_id', self.client.session)
+
+
+class RoleGroupTests(APITestCase):
+    def test_role_groups_are_created_after_migrations(self):
+        groups = set(
+            Group.objects.filter(name__in=ROLE_GROUP_NAMES.values()).values_list(
+                'name',
+                flat=True,
+            )
+        )
+
+        self.assertSetEqual(groups, set(ROLE_GROUP_NAMES.values()))
+
+    def test_user_group_membership_tracks_role_changes(self):
+        user = get_user_model().objects.create_user(
+            username='role-group-user',
+            email='role-group@example.com',
+            password='SecureRolePass42!',
+            role=get_user_model().Role.SALES_EXECUTIVE,
+        )
+        additional_group = Group.objects.create(name='Additional group')
+        user.groups.add(additional_group)
+
+        self.assertTrue(user.groups.filter(name='executive').exists())
+
+        user.role = get_user_model().Role.SALES_MANAGER
+        user.save(update_fields=['role'])
+
+        self.assertSetEqual(
+            set(user.groups.values_list('name', flat=True)),
+            {'manager', 'Additional group'},
+        )

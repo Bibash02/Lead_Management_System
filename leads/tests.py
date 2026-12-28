@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -138,6 +139,12 @@ class LeadCRUDAPITests(APITestCase):
 
         self.assertEqual(inactive_response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_lead_view_access_requires_the_manager_group(self):
+        self.user.groups.remove(Group.objects.get(name='manager'))
+
+        response = self.client.get(self.list_url)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 class SalesExecutiveLeadPermissionTests(APITestCase):
     def setUp(self):

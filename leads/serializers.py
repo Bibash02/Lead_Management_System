@@ -1,10 +1,9 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
-
+from accounts.roles import user_has_role_group
 from .models import Lead, LeadNote
 
 User = get_user_model()
-
 
 class LeadSerializer(serializers.ModelSerializer):
     assigned_to = serializers.PrimaryKeyRelatedField(
@@ -34,7 +33,7 @@ class LeadSerializer(serializers.ModelSerializer):
         if (
             user is not None
             and request is not None
-            and request.user.role == User.Role.SALES_MANAGER
+            and user_has_role_group(request.user, User.Role.SALES_MANAGER)
             and (
                 user.role != User.Role.SALES_EXECUTIVE
                 or not user.is_active
