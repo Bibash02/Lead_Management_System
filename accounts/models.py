@@ -23,11 +23,7 @@ class User(AbstractUser):
         SALES_EXECUTIVE = 'sales_executive', 'Sales Executive'
 
     email = models.EmailField('email address')
-    role = models.CharField(
-        max_length=32,
-        choices=Role.choices,
-        default=Role.SALES_EXECUTIVE,
-    )
+    role = models.CharField(max_length=32,choices=Role.choices,default=Role.SALES_EXECUTIVE,)
     phone = models.CharField(max_length=15, blank=True)
     objects = UserManager()
 

@@ -1,3 +1,21 @@
 from django.contrib import admin
+from .models import Lead, LeadNote, ActivityLog
 
 # Register your models here.
+@admin.register(Lead)
+class LeadAdmin(admin.ModelAdmin):
+    list_display = ['id', 'name', 'email', 'phone', 'company', 'source', 'status', 'assigned_to', 'created_at', 'updated_at']
+    search_fields = ['name', 'email', 'phone', 'company', 'source']
+    list_filter = ['status', 'company', 'source', 'assigned_to', 'created_at',]
+
+@admin.register(LeadNote)
+class LeadNoteAdmin(admin.ModelAdmin):
+    list_display = ['id', 'lead', 'user', 'note', 'created_at']
+    list_filter = ['user', 'created_at']
+    search_fields = ['lead__name', 'user__username', 'note']
+
+@admin.register(ActivityLog)
+class ActivityLogAdmin(admin.ModelAdmin):
+    list_display = ['id', 'user', 'action', 'lead', 'timestamp']
+    list_filter = ['user', 'action', 'lead']
+    search_fields = ['user__username', 'action', 'lead__name']

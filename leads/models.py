@@ -15,9 +15,7 @@ class Lead(models.Model):
     company = models.CharField(max_length=200, blank=True, null=True)
     source = models.CharField(max_length=200, blank=True, null=True)  # e.g., Website, Referral
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="new")
-    assigned_to = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
-    )
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
