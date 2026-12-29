@@ -1,12 +1,9 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
-
 from .forms import EmailAdminAuthenticationForm
 from .models import User
 
-
 admin.site.login_form = EmailAdminAuthenticationForm
-
 
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):

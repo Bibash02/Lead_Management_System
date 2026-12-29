@@ -336,6 +336,21 @@ class RegistrationAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(get_user_model().objects.filter(username='weak-password').exists())
 
+    def test_registration_rejects_invalid_phone(self):
+        data = self.registration_data('invalid-phone')
+        data['role'] = get_user_model().Role.SALES_EXECUTIVE
+        data['phone'] = 'abc1234567'
+        self.admin_login()
+
+        response = self.client.post(
+            reverse('accounts:admin_user_create'),
+            data,
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(get_user_model().objects.filter(username='invalid-phone').exists())
+
 
 class AdminEmailLoginTests(APITestCase):
     def setUp(self):

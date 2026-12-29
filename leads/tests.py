@@ -4,7 +4,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Lead, LeadNote
+from .models import ActivityLog, Lead, LeadNote
 
 
 class LeadCRUDAPITests(APITestCase):
@@ -43,6 +43,13 @@ class LeadCRUDAPITests(APITestCase):
         created_lead = Lead.objects.get(pk=create_response.data['id'])
         self.assertEqual(created_lead.status, 'new')
         self.assertEqual(created_lead.company, 'Example Inc')
+        self.assertTrue(
+            ActivityLog.objects.filter(
+                user=self.user,
+                lead=created_lead,
+                action=f'Lead created (id={created_lead.pk})',
+            ).exists()
+        )
 
     def test_retrieve_and_update_lead(self):
         lead = Lead.objects.create(
@@ -66,10 +73,31 @@ class LeadCRUDAPITests(APITestCase):
         lead.refresh_from_db()
         self.assertEqual(lead.status, 'in_progress')
         self.assertEqual(lead.name, 'Updated lead')
+        self.assertTrue(
+            ActivityLog.objects.filter(
+                user=self.user,
+                lead=lead,
+                action__startswith='Lead updated',
+            ).exists()
+        )
+
+    def test_lead_rejects_invalid_phone(self):
+        response = self.client.post(
+            self.list_url,
+            {
+                'name': 'Invalid phone lead',
+                'email': 'invalid-phone@example.com',
+                'phone': 'abc1234567',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Lead.objects.filter(email='invalid-phone@example.com').exists())
 
     def test_delete_lead(self):
         lead = Lead.objects.create(
-            name='Lead to delete',
+            name='X' * 200,
             email='delete@example.com',
         )
 
@@ -79,6 +107,12 @@ class LeadCRUDAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Lead.objects.filter(pk=lead.pk).exists())
+        deleted_log = ActivityLog.objects.get(
+            user=self.user,
+            action__startswith='Lead deleted',
+        )
+        self.assertIsNone(deleted_log.lead)
+        self.assertEqual(len(deleted_log.action), 200)
 
     def test_lead_endpoints_require_authentication(self):
         self.client.force_authenticate(user=None)
@@ -202,7 +236,7 @@ class SalesExecutiveLeadPermissionTests(APITestCase):
             format='json',
         )
 
-        self.assertEqual(update_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(update_response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assigned_lead.refresh_from_db()
         self.assertEqual(self.assigned_lead.assigned_to, self.executive)
 
@@ -231,6 +265,13 @@ class SalesExecutiveLeadPermissionTests(APITestCase):
         note = LeadNote.objects.get(pk=response.data['id'])
         self.assertEqual(note.user, self.executive)
         self.assertEqual(note.lead, self.assigned_lead)
+        self.assertTrue(
+            ActivityLog.objects.filter(
+                user=self.executive,
+                lead=self.assigned_lead,
+                action__startswith='Lead note created',
+            ).exists()
+        )
 
         other_lead_response = self.client.post(
             reverse('lead-note-create', kwargs={'pk': self.other_lead.pk}),
@@ -240,6 +281,23 @@ class SalesExecutiveLeadPermissionTests(APITestCase):
 
         self.assertEqual(other_lead_response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(LeadNote.objects.count(), 1)
+
+    def test_executive_activity_log_list_only_includes_assigned_lead_logs(self):
+        assigned_log = ActivityLog.objects.create(
+            user=self.executive,
+            action='Assigned lead action',
+            lead=self.assigned_lead,
+        )
+        ActivityLog.objects.create(
+            user=self.other_executive,
+            action='Other lead action',
+            lead=self.other_lead,
+        )
+
+        response = self.client.get(reverse('activity-log-list'))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([item['id'] for item in response.data], [assigned_log.pk])
 
 
 class LeadAdminPermissionTests(APITestCase):

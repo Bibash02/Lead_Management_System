@@ -1,6 +1,7 @@
 from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
 from django.db import models
 from django.db.models.functions import Lower
+from .validators import validate_phone
 
 class UserManager(DjangoUserManager):
     def create_user(self, username, email=None, password=None, **extra_fields):
@@ -24,7 +25,7 @@ class User(AbstractUser):
 
     email = models.EmailField('email address')
     role = models.CharField(max_length=32,choices=Role.choices,default=Role.SALES_EXECUTIVE,)
-    phone = models.CharField(max_length=15, blank=True)
+    phone = models.CharField(max_length=15, blank=True, validators=[validate_phone])
     objects = UserManager()
 
     class Meta:
