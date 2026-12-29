@@ -3,6 +3,7 @@ from django.contrib.auth.models import Group
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
+from notification.models import Notification
 
 from .models import ActivityLog, Lead, LeadNote
 
@@ -49,6 +50,44 @@ class LeadCRUDAPITests(APITestCase):
                 lead=created_lead,
                 action=f'Lead created (id={created_lead.pk})',
             ).exists()
+        )
+
+    def test_list_filters_leads_by_status(self):
+        Lead.objects.create(
+            name='New lead',
+            email='new-status@example.com',
+            status='new',
+        )
+        Lead.objects.create(
+            name='Converted lead',
+            email='converted-status@example.com',
+            status='converted',
+        )
+
+        response = self.client.get(self.list_url, {'status': 'converted'})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [item['name'] for item in response.data],
+            ['Converted lead'],
+        )
+
+    def test_list_rejects_invalid_status_filter(self):
+        response = self.client.get(self.list_url, {'status': 'invalid'})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('status', response.data)
+
+    def test_list_status_filter_returns_message_when_no_leads_match(self):
+        response = self.client.get(self.list_url, {'status': 'converted'})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data,
+            {
+                'message': 'No leads found for this status.',
+                'results': [],
+            },
         )
 
     def test_retrieve_and_update_lead(self):
@@ -141,6 +180,15 @@ class LeadCRUDAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data['assigned_to'], executive.pk)
+        notification = Notification.objects.get(
+            recipient=executive,
+            lead_id=response.data['id'],
+        )
+        self.assertEqual(
+            notification.notification_type,
+            Notification.NotificationType.LEAD_ASSIGNED,
+        )
+        self.assertFalse(notification.is_read)
 
         invalid_response = self.client.post(
             self.list_url,
@@ -172,6 +220,46 @@ class LeadCRUDAPITests(APITestCase):
         )
 
         self.assertEqual(inactive_response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_manager_reassignment_creates_notification_for_new_executive(self):
+        first_executive = get_user_model().objects.create_user(
+            username='first-assigned-executive',
+            email='first-assigned@example.com',
+            password='SecureLeadPass42!',
+            role=get_user_model().Role.SALES_EXECUTIVE,
+        )
+        second_executive = get_user_model().objects.create_user(
+            username='second-assigned-executive',
+            email='second-assigned@example.com',
+            password='SecureLeadPass42!',
+            role=get_user_model().Role.SALES_EXECUTIVE,
+        )
+        lead = Lead.objects.create(
+            name='Reassigned lead',
+            email='reassigned@example.com',
+            assigned_to=first_executive,
+        )
+
+        response = self.client.patch(
+            reverse('lead-detail', kwargs={'pk': lead.pk}),
+            {'assigned_to': second_executive.pk},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=second_executive,
+                lead=lead,
+                notification_type=Notification.NotificationType.LEAD_ASSIGNED,
+            ).exists()
+        )
+        self.assertFalse(
+            Notification.objects.filter(
+                recipient=first_executive,
+                lead=lead,
+            ).exists()
+        )
 
     def test_lead_view_access_requires_the_manager_group(self):
         self.user.groups.remove(Group.objects.get(name='manager'))
