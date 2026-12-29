@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Lead, LeadNote, ActivityLog
+from .models import Lead, LeadNote, ActivityLog, SentEmail
 
 # Register your models here.
 @admin.register(Lead)
@@ -19,3 +19,9 @@ class ActivityLogAdmin(admin.ModelAdmin):
     list_display = ['id', 'user', 'action', 'lead', 'timestamp']
     list_filter = ['user', 'action', 'lead']
     search_fields = ['user__username', 'action', 'lead__name']
+
+@admin.register(SentEmail)
+class SentEmailAdmin(admin.ModelAdmin):
+    list_display = ['id', 'lead', 'user', 'to_email', 'subject', 'body', 'status', 'error', 'sent_at', 'created_at']
+    search_fields = ['lead__name', 'user__username', 'to_email', 'subject', 'body']
+    list_filter = ['status', 'sent_at', 'created_at']

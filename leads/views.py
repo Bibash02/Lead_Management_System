@@ -86,6 +86,58 @@ class LeadNoteCreateView(CreateAPIView):
             lead,
         )
 
+# class LeadEmailCreateView(CreateAPIView):
+#     serializer_class = SentEmailSerializer
+#     permission_classes = [LeadRolePermission]
+#     allow_assigned_executive_email = True
+#
+#     def create(self, request, *args, **kwargs):
+#         serializer = self.get_serializer(data=request.data)
+#         serializer.is_valid(raise_exception=True)
+#         queryset = Lead.objects.select_related('assigned_to')
+#         if user_has_role_group(request.user, User.Role.SALES_EXECUTIVE):
+#             queryset = queryset.filter(assigned_to=request.user)
+#         lead = get_object_or_404(queryset, pk=self.kwargs['pk'])
+#         self.check_object_permissions(request, lead)
+#         to_email = serializer.validated_data.get('to_email') or lead.email
+#         email_record = serializer.save(
+#             lead=lead, user=request.user, to_email=to_email,
+#             status=SentEmail.Status.PENDING,
+#         )
+#         try:
+#             sent_count = send_mail(
+#                 subject=email_record.subject,
+#                 message=email_record.body,
+#                 from_email=None,
+#                 recipient_list=[email_record.to_email],
+#                 fail_silently=False,
+#             )
+#             if sent_count != 1:
+#                 raise SMTPException('SMTP backend accepted no recipients.')
+#         except (SMTPException, OSError, BadHeaderError) as exc:
+#             email_record.status = SentEmail.Status.FAILED
+#             email_record.error = str(exc)
+#             email_record.save(update_fields=['status', 'error'])
+#             log_activity(
+#                 request.user,
+#                 f'Lead email failed (lead_id={lead.pk}, email_id={email_record.pk})',
+#                 lead,
+#             )
+#             return Response(
+#                 {'detail': 'Email could not be sent.', 'email_id': email_record.pk},
+#                 status=status.HTTP_502_BAD_GATEWAY,
+#             )
+#         email_record.status = SentEmail.Status.SENT
+#         email_record.sent_at = timezone.now()
+#         email_record.save(update_fields=['status', 'sent_at'])
+#         log_activity(
+#             request.user,
+#             f'Lead email sent (lead_id={lead.pk}, email_id={email_record.pk})',
+#             lead,
+#         )
+#         serializer = self.get_serializer(email_record)
+#         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
 class ActivityLogListView(ListAPIView):
     queryset = ActivityLog.objects.select_related('user', 'lead').order_by('-timestamp')
     serializer_class = ActivityLogSerializer

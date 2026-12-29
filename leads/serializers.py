@@ -44,6 +44,14 @@ class LeadNoteCreateSerializer(serializers.ModelSerializer):
         fields = ('id', 'lead', 'user', 'note', 'created_at')
         read_only_fields = ('id', 'lead', 'user', 'created_at')
 
+# class SentEmailSerializer(serializers.ModelSerializer):
+#     to_email = serializers.EmailField(required=False)
+#
+#     class Meta:
+#         model = SentEmail
+#         fields = ['id', 'lead', 'user', 'to_email', 'subject', 'body', 'status', 'error', 'sent_at', 'created_at']
+#         read_only_fields = ['id', 'lead', 'user', 'status', 'error', 'sent_at', 'created_at']
+
 class ActivityLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = ActivityLog

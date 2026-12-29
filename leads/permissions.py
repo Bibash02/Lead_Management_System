@@ -22,7 +22,10 @@ class LeadRolePermission(BasePermission):
                 or request.method in ('PUT', 'PATCH')
                 or (
                     request.method == 'POST'
-                    and getattr(view, 'allow_assigned_executive_note', False)
+                    and (
+                        getattr(view, 'allow_assigned_executive_note', False)
+                        # or getattr(view, 'allow_assigned_executive_email', False)
+                    )
                 )
             )
 
