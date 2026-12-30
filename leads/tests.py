@@ -28,7 +28,10 @@ class LeadCRUDAPITests(APITestCase):
         list_response = self.client.get(self.list_url)
 
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
-        self.assertEqual([item['id'] for item in list_response.data], [existing_lead.pk])
+        self.assertEqual(
+            [item['id'] for item in list_response.data['results']],
+            [existing_lead.pk],
+        )
 
         create_response = self.client.post(
             self.list_url,
@@ -44,6 +47,7 @@ class LeadCRUDAPITests(APITestCase):
         created_lead = Lead.objects.get(pk=create_response.data['id'])
         self.assertEqual(created_lead.status, 'new')
         self.assertEqual(created_lead.company, 'Example Inc')
+        self.assertEqual(created_lead.created_by, self.user)
         self.assertTrue(
             ActivityLog.objects.filter(
                 user=self.user,
@@ -68,7 +72,7 @@ class LeadCRUDAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            [item['name'] for item in response.data],
+            [item['name'] for item in response.data['results']],
             ['Converted lead'],
         )
 
@@ -180,6 +184,8 @@ class LeadCRUDAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data['assigned_to'], executive.pk)
+        created_lead = Lead.objects.get(pk=response.data['id'])
+        self.assertEqual(created_lead.created_by, self.user)
         notification = Notification.objects.get(
             recipient=executive,
             lead_id=response.data['id'],
@@ -298,7 +304,10 @@ class SalesExecutiveLeadPermissionTests(APITestCase):
         response = self.client.get(reverse('lead-list'))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual([item['id'] for item in response.data], [self.assigned_lead.pk])
+        self.assertEqual(
+            [item['id'] for item in response.data['results']],
+            [self.assigned_lead.pk],
+        )
 
         update_response = self.client.patch(
             reverse('lead-detail', kwargs={'pk': self.assigned_lead.pk}),
@@ -385,7 +394,10 @@ class SalesExecutiveLeadPermissionTests(APITestCase):
         response = self.client.get(reverse('activity-log-list'))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual([item['id'] for item in response.data], [assigned_log.pk])
+        self.assertEqual(
+            [item['id'] for item in response.data['results']],
+            [assigned_log.pk],
+        )
 
 
 class LeadAdminPermissionTests(APITestCase):

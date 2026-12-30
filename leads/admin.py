@@ -4,9 +4,10 @@ from .models import Lead, LeadNote, ActivityLog, SentEmail
 # Register your models here.
 @admin.register(Lead)
 class LeadAdmin(admin.ModelAdmin):
-    list_display = ['id', 'name', 'email', 'phone', 'company', 'source', 'status', 'assigned_to', 'created_at', 'updated_at']
+    list_display = ['id', 'name', 'email', 'phone', 'company', 'source', 'status', 'assigned_to', 'created_by', 'created_at', 'updated_at']
     search_fields = ['name', 'email', 'phone', 'company', 'source']
-    list_filter = ['status', 'company', 'source', 'assigned_to', 'created_at',]
+    list_filter = ['status', 'company', 'source', 'assigned_to', 'created_by', 'created_at']
+    list_per_page = 10
 
 @admin.register(LeadNote)
 class LeadNoteAdmin(admin.ModelAdmin):

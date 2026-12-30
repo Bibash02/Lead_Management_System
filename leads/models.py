@@ -4,24 +4,20 @@ from accounts.validators import validate_phone
 
 # Create your models here.
 class Lead(models.Model):
-    STATUS_CHOICES = [
-        ("new", "New"),
-        ("in_progress", "In Progress"),
-        ("converted", "Converted"),
-        ("lost", "Lost"),
-    ]
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        IN_PROGRESS = "in_progress", "In Progress"
+        CONVERTED = "converted", "Converted"
+        LOST = "lost", "Lost"
+
     name = models.CharField(max_length=200)
     email = models.EmailField()
-    phone = models.CharField(
-        max_length=15,
-        blank=True,
-        null=True,
-        validators=[validate_phone],
-    )
+    phone = models.CharField(max_length=15,blank=True,null=True,validators=[validate_phone],)
     company = models.CharField(max_length=200, blank=True, null=True)
-    source = models.CharField(max_length=200, blank=True, null=True)  # e.g., Website, Referral
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="new")
+    source = models.CharField(max_length=200, blank=True, null=True) 
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
     assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_leads',)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

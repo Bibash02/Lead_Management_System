@@ -43,7 +43,7 @@ class NotificationAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            [item['id'] for item in response.data],
+            [item['id'] for item in response.data['results']],
             [self.own_notification.pk],
         )
 

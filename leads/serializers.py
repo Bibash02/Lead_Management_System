@@ -9,8 +9,8 @@ class LeadSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Lead
-        fields = ['id', 'name', 'email', 'phone', 'company', 'source', 'status', 'assigned_to', 'created_at', 'updated_at']
-        read_only_fields = ('id', 'created_at', 'updated_at')
+        fields = ['id', 'name', 'email', 'phone', 'company', 'source', 'status', 'assigned_to', 'created_by', 'created_at', 'updated_at']
+        read_only_fields = ('id', 'created_by', 'created_at', 'updated_at')
 
     def validate_assigned_to(self, user):
         request = self.context.get('request')
@@ -43,14 +43,6 @@ class LeadNoteCreateSerializer(serializers.ModelSerializer):
         model = LeadNote
         fields = ('id', 'lead', 'user', 'note', 'created_at')
         read_only_fields = ('id', 'lead', 'user', 'created_at')
-
-# class SentEmailSerializer(serializers.ModelSerializer):
-#     to_email = serializers.EmailField(required=False)
-#
-#     class Meta:
-#         model = SentEmail
-#         fields = ['id', 'lead', 'user', 'to_email', 'subject', 'body', 'status', 'error', 'sent_at', 'created_at']
-#         read_only_fields = ['id', 'lead', 'user', 'status', 'error', 'sent_at', 'created_at']
 
 class ActivityLogSerializer(serializers.ModelSerializer):
     class Meta:

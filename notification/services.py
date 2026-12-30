@@ -2,7 +2,7 @@ from .models import Notification
 
 def create_lead_assignment_notification(lead):
     if lead.assigned_to_id is None:
-        return None
+        return
 
     return Notification.objects.create(
         recipient=lead.assigned_to,

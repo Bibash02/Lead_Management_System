@@ -24,7 +24,6 @@ class LeadRolePermission(BasePermission):
                     request.method == 'POST'
                     and (
                         getattr(view, 'allow_assigned_executive_note', False)
-                        # or getattr(view, 'allow_assigned_executive_email', False)
                     )
                 )
             )

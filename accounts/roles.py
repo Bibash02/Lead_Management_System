@@ -1,9 +1,8 @@
 from .models import User
 
 ROLE_GROUP_NAMES = {
-    User.Role.ADMIN: 'admin',
-    User.Role.SALES_MANAGER: 'manager',
-    User.Role.SALES_EXECUTIVE: 'executive',
+    role: role.value.rsplit('_', 1)[-1]
+    for role in User.Role
 }
 
 def user_has_role_group(user, role):

@@ -49,10 +49,6 @@ class BaseRegistrationSerializer(serializers.ModelSerializer):
             **validated_data,
         )
 
-class RegisterSerializer(BaseRegistrationSerializer):
-    def create(self, validated_data):
-        return self.create_user(validated_data, User.Role.SALES_EXECUTIVE)
-
 class AdminUserCreateSerializer(BaseRegistrationSerializer):
     role = serializers.ChoiceField(
         choices=(

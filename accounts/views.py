@@ -4,11 +4,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 from .permissions import IsSystemAdmin
-from .serializers import AdminUserCreateSerializer, CurrentUserSerializer, LoginSerializer, LogoutSerializer, RegisterSerializer
-
-class RegisterView(CreateAPIView):
-    serializer_class = RegisterSerializer
-    permission_classes = [AllowAny]
+from .serializers import AdminUserCreateSerializer, CurrentUserSerializer, LoginSerializer, LogoutSerializer
 
 class AdminUserCreateView(CreateAPIView):
     serializer_class = AdminUserCreateSerializer
