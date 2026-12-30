@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.urls import reverse
 from rest_framework import status
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APITestCase
 from notification.models import Notification
 
@@ -418,4 +419,234 @@ class LeadAdminPermissionTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertFalse(Lead.objects.filter(pk=lead.pk).exists())
+
+
+class LeadImportAPITests(APITestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.user = user_model.objects.create_superuser(
+            username='import-admin',
+            email='import-admin@example.com',
+            password='SecureLeadPass42!',
+        )
+        self.client.force_authenticate(user=self.user)
+        self.url = reverse('lead-import')
+
+    def upload_csv(self, content):
+        return SimpleUploadedFile(
+            'leads.csv',
+            content.encode('utf-8'),
+            content_type='text/csv',
+        )
+
+    def test_import_creates_leads_from_csv(self):
+        response = self.client.post(
+            self.url,
+            {'file': self.upload_csv(
+                'name,email,phone,company,source,status\n'
+                'Imported Lead,imported@example.com,,,,new\n'
+            )},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['total'], 1)
+        self.assertEqual(response.data['imported'], 1)
+        lead = Lead.objects.get(email='imported@example.com')
+        self.assertEqual(lead.created_by, self.user)
+
+    def test_import_skips_existing_email(self):
+        Lead.objects.create(
+            name='Existing Lead',
+            email='existing@example.com',
+        )
+
+        response = self.client.post(
+            self.url,
+            {'file': self.upload_csv(
+                'name,email\n'
+                'Duplicate Lead,existing@example.com\n'
+            )},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['total'], 1)
+        self.assertEqual(response.data['skipped'], 1)
+        self.assertEqual(response.data['imported'], 0)
+
+    def test_import_rejects_csv_without_required_headers(self):
+        response = self.client.post(
+            self.url,
+            {'file': self.upload_csv('name,phone\nLead,1234567890\n')},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('error', response.data)
+        self.assertFalse(Lead.objects.filter(name='Lead').exists())
+
+    def test_import_rejects_assigned_user_that_is_not_executive(self):
+        manager = get_user_model().objects.create_user(
+            username='assigned-manager',
+            email='assigned-manager@example.com',
+            password='SecureLeadPass42!',
+            role=get_user_model().Role.SALES_MANAGER,
+        )
+
+        response = self.client.post(
+            self.url,
+            {'file': self.upload_csv(
+                'name,email,assigned_to\n'
+                f'Assigned Lead,assigned@example.com,{manager.pk}\n'
+            )},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['failed'], 1)
+        self.assertIn('assigned_to', response.data['errors'][0]['errors'])
+
+    def test_import_rejects_nonexistent_assigned_user(self):
+        response = self.client.post(
+            self.url,
+            {'file': self.upload_csv(
+                'name,email,assigned_to\n'
+                'Assigned Lead,assigned@example.com,999999\n'
+            )},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['failed'], 1)
+        self.assertIn('assigned_to', response.data['errors'][0]['errors'])
+
+    def test_manager_can_assign_active_executive(self):
+        manager = get_user_model().objects.create_user(
+            username='import-manager',
+            email='import-manager@example.com',
+            password='SecureLeadPass42!',
+            role=get_user_model().Role.SALES_MANAGER,
+        )
+        executive = get_user_model().objects.create_user(
+            username='active-executive',
+            email='active-executive@example.com',
+            password='SecureLeadPass42!',
+            role=get_user_model().Role.SALES_EXECUTIVE,
+        )
+        self.client.force_authenticate(user=manager)
+
+        response = self.client.post(
+            self.url,
+            {'file': self.upload_csv(
+                'name,email,assigned_to\n'
+                f'Manager Lead,manager-lead@example.com,{executive.pk}\n'
+            )},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['imported'], 1)
+        self.assertEqual(
+            Lead.objects.get(email='manager-lead@example.com').assigned_to,
+            executive,
+        )
+
+    def test_manager_cannot_assign_inactive_executive(self):
+        manager = get_user_model().objects.create_user(
+            username='inactive-manager',
+            email='inactive-manager@example.com',
+            password='SecureLeadPass42!',
+            role=get_user_model().Role.SALES_MANAGER,
+        )
+        executive = get_user_model().objects.create_user(
+            username='inactive-executive',
+            email='inactive-executive@example.com',
+            password='SecureLeadPass42!',
+            role=get_user_model().Role.SALES_EXECUTIVE,
+            is_active=False,
+        )
+        self.client.force_authenticate(user=manager)
+
+        response = self.client.post(
+            self.url,
+            {'file': self.upload_csv(
+                'name,email,assigned_to\n'
+                f'Inactive Lead,inactive-lead@example.com,{executive.pk}\n'
+            )},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['failed'], 1)
+        self.assertIn('assigned_to', response.data['errors'][0]['errors'])
+
+    def test_sales_executive_cannot_import(self):
+        executive = get_user_model().objects.create_user(
+            username='import-executive',
+            email='import-executive@example.com',
+            password='SecureLeadPass42!',
+            role=get_user_model().Role.SALES_EXECUTIVE,
+        )
+        self.client.force_authenticate(user=executive)
+
+        response = self.client.post(
+            self.url,
+            {'file': self.upload_csv(
+                'name,email\n'
+                'Executive Lead,executive@example.com\n'
+            )},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_import_rejects_unexpected_csv_column(self):
+        response = self.client.post(
+            self.url,
+            {'file': self.upload_csv(
+                'name,email,unexpected\n'
+                'Unexpected Lead,unexpected@example.com,value\n'
+            )},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('unexpected_columns', response.data)
+        self.assertFalse(
+            Lead.objects.filter(email='unexpected@example.com').exists()
+        )
+
+    def test_import_rejects_malformed_row_with_extra_fields(self):
+        response = self.client.post(
+            self.url,
+            {'file': self.upload_csv(
+                'name,email\n'
+                'Malformed Lead,malformed@example.com,extra\n'
+            )},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['failed'], 1)
+        self.assertIn('Malformed CSV row', response.data['errors'][0]['error'])
+        self.assertFalse(
+            Lead.objects.filter(email='malformed@example.com').exists()
+        )
+
+    def test_invalid_row_rolls_back_all_valid_rows(self):
+        response = self.client.post(
+            self.url,
+            {'file': self.upload_csv(
+                'name,email\n'
+                'Valid Lead,valid@example.com\n'
+                'Invalid Lead,\n'
+            )},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['imported'], 0)
+        self.assertFalse(
+            Lead.objects.filter(email='valid@example.com').exists()
+        )

@@ -49,3 +49,63 @@ class ActivityLogSerializer(serializers.ModelSerializer):
         model = ActivityLog
         fields = ('id', 'user', 'action', 'lead', 'timestamp')
         read_only_fields = fields
+
+class LeadImportSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Lead
+        fields = ['name', 'email', 'phone', 'company', 'source', 'status', 'assigned_to']
+
+    def validate_email(self, value):
+        email = value.strip().lower()
+
+        if Lead.objects.filter(email__iexact=email).exists():
+            raise serializers.ValidationError(
+                "Lead with this email already exists."
+            )
+        return email
+
+    def validate_assigned_to(self, user):
+        if user is None:
+            return user
+
+        if user.role != User.Role.SALES_EXECUTIVE:
+            raise serializers.ValidationError(
+                'Assigned user must be a sales executive.'
+            )
+
+        request = self.context.get('request')
+        if request is None:
+            raise serializers.ValidationError(
+                'Request context is required to validate assignment permission.'
+            )
+
+        importer = request.user
+        if importer.is_superuser or importer.role == User.Role.ADMIN:
+            return user
+
+        if importer.role == User.Role.SALES_MANAGER:
+            if not user.is_active:
+                raise serializers.ValidationError(
+                    'Sales managers can assign leads only to active sales executives.'
+                )
+            return user
+
+        raise serializers.ValidationError(
+            'You do not have permission to assign leads.'
+        )
+
+class LeadFileUploadSerializer(serializers.Serializer):
+    file = serializers.FileField()
+
+    def validate_file(self, value):
+        if not value.name.lower().endswith('.csv'):
+            raise serializers.ValidationError(
+                "Only CSV files are allowed for lead import."
+            )
+
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError(
+                "File size exceeds the maximum limit of 5MB."
+            )
+
+        return value
