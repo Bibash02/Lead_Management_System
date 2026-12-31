@@ -12,6 +12,17 @@ class LeadSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'email', 'phone', 'company', 'source', 'status', 'assigned_to', 'created_by', 'created_at', 'updated_at']
         read_only_fields = ('id', 'created_by', 'created_at', 'updated_at')
 
+    def validate_email(self, value):
+        email = value.strip().lower()
+        queryset = Lead.objects.filter(email__iexact=email)
+        if self.instance is not None:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError(
+                "Lead with this email already exists."
+            )
+        return email
+
     def validate_assigned_to(self, user):
         request = self.context.get('request')
         if (

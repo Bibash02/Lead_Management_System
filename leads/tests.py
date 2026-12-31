@@ -228,6 +228,44 @@ class LeadCRUDAPITests(APITestCase):
 
         self.assertEqual(inactive_response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_manager_cannot_post_same_assigned_lead_data_twice(self):
+        executive = get_user_model().objects.create_user(
+            username='duplicate-assigned-executive',
+            email='duplicate-assigned-executive@example.com',
+            password='SecureLeadPass42!',
+            role=get_user_model().Role.SALES_EXECUTIVE,
+        )
+        payload = {
+            'name': 'Duplicate assigned lead',
+            'email': 'duplicate-assigned@example.com',
+            'phone': '9800000000',
+            'company': 'Example Inc',
+            'source': 'website',
+            'status': 'new',
+            'assigned_to': executive.pk,
+        }
+
+        first_response = self.client.post(
+            self.list_url,
+            payload,
+            format='json',
+        )
+        second_response = self.client.post(
+            self.list_url,
+            payload,
+            format='json',
+        )
+
+        self.assertEqual(first_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('email', second_response.data)
+        self.assertEqual(
+            Lead.objects.filter(
+                email__iexact='duplicate-assigned@example.com'
+            ).count(),
+            1,
+        )
+
     def test_manager_reassignment_creates_notification_for_new_executive(self):
         first_executive = get_user_model().objects.create_user(
             username='first-assigned-executive',

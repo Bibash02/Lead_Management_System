@@ -17,6 +17,7 @@ import io
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework import status
 from django.http import HttpResponse
+from .utils import send_lead_assignment_email
 
 class LeadListCreateView(ListCreateAPIView):
     queryset = Lead.objects.select_related('assigned_to')
@@ -75,6 +76,9 @@ class LeadListCreateView(ListCreateAPIView):
         lead = serializer.save(created_by=self.request.user)
         log_activity(self.request.user, f'Lead created (id={lead.pk})', lead)
         create_lead_assignment_notification(lead)
+
+        if lead.assigned_to:
+            transaction.on_commit(lambda: send_lead_assignment_email(lead))
 
 class LeadDetailView(RetrieveUpdateDestroyAPIView):
     queryset = Lead.objects.select_related('assigned_to')
