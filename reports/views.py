@@ -1,7 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from .permissions import *
-from .reporting import *
+from .reporting import activity_report,conversion_analytics,executive_performance,get_activity_queryset,get_lead_queryset,lead_summary,source_analytics
 from .serializers import ReportSummarySerializer
 
 class ReportSummaryView(APIView):

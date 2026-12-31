@@ -1,5 +1,11 @@
 from django.urls import path
-from .views import *
+from .views import (
+    ConversionAnalyticsView,
+    ExecutivePerformanceView,
+    LeadActivityView,
+    LeadSourceAnalyticsView,
+    ReportSummaryView,
+)
 
 urlpatterns = [
     path('lead-summary/', ReportSummaryView.as_view(), name='report-lead-summary'),

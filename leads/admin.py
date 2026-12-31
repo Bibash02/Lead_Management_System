@@ -14,15 +14,18 @@ class LeadNoteAdmin(admin.ModelAdmin):
     list_display = ['id', 'lead', 'user', 'note', 'created_at']
     list_filter = ['user', 'created_at']
     search_fields = ['lead__name', 'user__username', 'note']
+    list_per_page = 10
 
 @admin.register(ActivityLog)
 class ActivityLogAdmin(admin.ModelAdmin):
     list_display = ['id', 'user', 'action', 'lead', 'timestamp']
     list_filter = ['user', 'action', 'lead']
     search_fields = ['user__username', 'action', 'lead__name']
+    list_per_page = 10
 
 @admin.register(SentEmail)
 class SentEmailAdmin(admin.ModelAdmin):
     list_display = ['id', 'lead', 'user', 'to_email', 'subject', 'body', 'status', 'error', 'sent_at', 'created_at']
     search_fields = ['lead__name', 'user__username', 'to_email', 'subject', 'body']
     list_filter = ['status', 'sent_at', 'created_at']
+    list_per_page = 10

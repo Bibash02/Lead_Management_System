@@ -8,10 +8,9 @@ from accounts.models import User
 from notification.services import create_lead_assignment_notification
 from .activity import log_activity
 from .models import ActivityLog, Lead
-from .permissions import *
+from .permissions import IsLeadExportRole, IsLeadImportRole, LeadRolePermission
 from .serializers import *
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
 import csv
 import io
 from rest_framework.parsers import MultiPartParser, FormParser
